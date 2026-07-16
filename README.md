@@ -130,3 +130,24 @@ make dev
 | argocd | argocd-server | 8080 | http://localhost:8081 | NodePort 32080 |
 | dev-kavi | frontend | 3000 | http://localhost:3001 | Skaffold port forward |
 | dev-kavi | backend | 8080 | http://localhost:8090 | Skaffold port forward |
+
+## Skaffold vs Helm
+
+**Helm** is a packaging and deployment tool for Kubernetes manifests. **Skaffold** is a development workflow automation tool that handles build → push → deploy in a loop.
+
+| | Helm | Skaffold |
+|---|---|---|
+| Primary purpose | Package & deploy K8s apps | Automate dev/CI workflows |
+| Core feature | Templating + release management | Continuous build-deploy loop |
+| Watches for changes | No | Yes (file watcher) |
+| Builds images | No | Yes (Docker, Buildpacks, Jib) |
+| Rollbacks | Yes (built-in) | No |
+| Release versioning | Yes | No |
+| Best for | Packaging, production deploys | Inner dev loop, CI pipelines |
+| Config file | `values.yaml` | `skaffold.yaml` |
+
+**Helm** is about _what_ gets deployed: it templates Kubernetes YAML with variables, manages releases (install, upgrade, rollback), packages charts for sharing, and tracks deployment history.
+
+**Skaffold** is about _how_ you develop and ship: it watches source code for changes, rebuilds images automatically on save, redeploys to the cluster instantly, and streams logs back to your terminal.
+
+In this repo Skaffold drives Helm — it calls `helm upgrade` under the hood using `charts/store`, so you get Helm's templating for free while Skaffold handles the dev loop.
