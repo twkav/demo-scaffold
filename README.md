@@ -26,22 +26,19 @@ flowchart TB
     repo[("Git Repo<br/>file:///repo")]
     localfs[/"Local Filesystem<br/>charts/store"/]
 
-    subgraph kind["kind cluster"]
-        direction TB
-        subgraph argo["ArgoCD"]
-            argocd{{"ArgoCD Server"}}
-            root["root Application<br/>app of apps"]
-            storeApp["store Application"]
-        end
-        skaffold{{"Skaffold"}}
-        subgraph nsstore["namespace store"]
-            sfe["frontend"]
-            sbe["backend"]
-        end
-        subgraph nsdev["namespace dev-kavi"]
-            dfe["frontend"]
-            dbe["backend"]
-        end
+    subgraph argo["ArgoCD"]
+        argocd{{"ArgoCD Server"}}
+        root["root Application<br/>app of apps"]
+        storeApp["store Application"]
+    end
+    skaffold{{"Skaffold"}}
+    subgraph nsstore["namespace store"]
+        sfe["frontend"]
+        sbe["backend"]
+    end
+    subgraph nsdev["namespace dev-kavi"]
+        dfe["frontend"]
+        dbe["backend"]
     end
 
     agcli --> argocd
@@ -66,7 +63,6 @@ flowchart TB
     class root,storeApp argoAppCls
     class sfe,sbe,dfe,dbe podCls
 
-    style kind fill:#f8fafc,stroke:#94a3b8,color:#0f172a
     style argo fill:#fef2f2,stroke:#ef4444,color:#7f1d1d
     style nsstore fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     style nsdev fill:#f0fdf4,stroke:#22c55e,color:#14532d
