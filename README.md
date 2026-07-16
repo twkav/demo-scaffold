@@ -24,49 +24,45 @@ flowchart TB
     agcli(["ArgoCD CLI<br/>make start"])
     skcli(["Skaffold CLI<br/>make dev"])
     repo[("Git Repo<br/>file:///repo")]
-    chart["Helm Chart<br/>charts/store"]
+    localfs[/"Local Filesystem<br/>charts/store"/]
 
-    subgraph kind["kind cluster"]
-        direction TB
-        subgraph argo["ArgoCD"]
-            argocd{{"ArgoCD Server"}}
-            root["root Application<br/>app of apps"]
-            storeApp["store Application"]
-        end
-        skaffold{{"Skaffold"}}
-        subgraph nsstore["namespace store"]
-            sfe["frontend"]
-            sbe["backend"]
-        end
-        subgraph nsdev["namespace dev-kavi"]
-            dfe["frontend"]
-            dbe["backend"]
-        end
+    subgraph argo["ArgoCD"]
+        argocd{{"ArgoCD Server"}}
+        root["root Application<br/>app of apps"]
+        storeApp["store Application"]
+    end
+    skaffold{{"Skaffold"}}
+    subgraph nsstore["namespace store"]
+        sfe["frontend"]
+        sbe["backend"]
+    end
+    subgraph nsdev["namespace dev-kavi"]
+        dfe["frontend"]
+        dbe["backend"]
     end
 
     agcli --> argocd
     skcli --> skaffold
-    argocd -->|"reads HEAD"| repo --> chart
+    repo -->|"reads HEAD"| argocd
     argocd --> root --> storeApp
-    skaffold --> chart
+    localfs --> skaffold
     storeApp ==>|"values-store.yaml"| nsstore
     skaffold ==>|"values-dev.yaml"| nsdev
 
     classDef devCls fill:#4f46e5,stroke:#312e81,color:#ffffff
     classDef repoCls fill:#f59e0b,stroke:#92400e,color:#1c1917
-    classDef chartCls fill:#0ea5e9,stroke:#075985,color:#ffffff
+    classDef localfsCls fill:#10b981,stroke:#065f46,color:#ffffff
     classDef ctrlCls fill:#ef4444,stroke:#7f1d1d,color:#ffffff
     classDef argoAppCls fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
     classDef podCls fill:#ecfeff,stroke:#155e75,color:#0f172a
 
     class agcli,skcli devCls
     class repo repoCls
-    class chart chartCls
+    class localfs localfsCls
     class argocd,skaffold ctrlCls
     class root,storeApp argoAppCls
     class sfe,sbe,dfe,dbe podCls
 
-    style kind fill:#f8fafc,stroke:#94a3b8,color:#0f172a
     style argo fill:#fef2f2,stroke:#ef4444,color:#7f1d1d
     style nsstore fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
     style nsdev fill:#f0fdf4,stroke:#22c55e,color:#14532d
@@ -74,7 +70,7 @@ flowchart TB
 
 ## How Values Are Inherited And Passed Through
 
-Both paths render the same chart. Chart defaults are inherited first, an environment values file overrides them next, and the CLI layer wins last. Skaffold also injects a freshly built image tag so its builds never collide with the ArgoCD deployment. On top of either path you can run the Helm CLI directly (for example `helm upgrade --set ...` or `helm template -f`) to override any value ad hoc.
+Both paths render the same chart. Chart defaults are inherited first, an environment values file overrides them next, and the CLI layer wins last. Skaffold also injects a freshly built image tag so its builds never collide with the ArgoCD deployment. You can use `helm template -f` to inspect rendered output for either path, but running `helm upgrade --set ...` directly against either release will be overwritten — ArgoCD resyncs from git on the next reconcile, and Skaffold redeploys on the next file change.
 
 ```mermaid
 flowchart LR
@@ -90,13 +86,14 @@ flowchart LR
     subgraph clis["CLI Layer (wins last)"]
         argocli["ArgoCD<br/>helm.valueFiles"]
         skcli["Skaffold<br/>setValueTemplates<br/>image.tag = dev-&lt;hash&gt;"]
-        helmcli["Helm CLI<br/>--set / -f (ad hoc override)"]
     end
+
+    helmtemplate["helm template -f<br/>(inspect only — does not deploy)"]
 
     v ==> vs ==> argocli ==> storeOut[["store release"]]
     v ==> vd ==> skcli ==> devOut[["dev-kavi release"]]
-    helmcli -.->|"overrides on top of"| argocli
-    helmcli -.->|"overrides on top of"| skcli
+    helmtemplate -.->|"renders without deploying"| storeOut
+    helmtemplate -.->|"renders without deploying"| devOut
 
     classDef defCls fill:#e0e7ff,stroke:#4338ca,color:#1e1b4b
     classDef envCls fill:#fef3c7,stroke:#b45309,color:#451a03
@@ -107,7 +104,7 @@ flowchart LR
     class v defCls
     class vs,vd envCls
     class argocli,skcli cliCls
-    class helmcli helmCls
+    class helmtemplate helmCls
     class storeOut,devOut outCls
 
     style defaults fill:#f5f3ff,stroke:#a5b4fc,color:#312e81
@@ -133,3 +130,24 @@ make dev
 | argocd | argocd-server | 8080 | http://localhost:8081 | NodePort 32080 |
 | dev-kavi | frontend | 3000 | http://localhost:3001 | Skaffold port forward |
 | dev-kavi | backend | 8080 | http://localhost:8090 | Skaffold port forward |
+
+## Skaffold vs Helm
+
+**Helm** is a packaging and deployment tool for Kubernetes manifests. **Skaffold** is a development workflow automation tool that handles build → push → deploy in a loop.
+
+| | Helm | Skaffold |
+|---|---|---|
+| Primary purpose | Package & deploy K8s apps | Automate dev/CI workflows |
+| Core feature | Templating + release management | Continuous build-deploy loop |
+| Watches for changes | No | Yes (file watcher) |
+| Builds images | No | Yes (Docker, Buildpacks, Jib) |
+| Rollbacks | Yes (built-in) | No |
+| Release versioning | Yes | No |
+| Best for | Packaging, production deploys | Inner dev loop, CI pipelines |
+| Config file | `values.yaml` | `skaffold.yaml` |
+
+**Helm** is about _what_ gets deployed: it templates Kubernetes YAML with variables, manages releases (install, upgrade, rollback), packages charts for sharing, and tracks deployment history.
+
+**Skaffold** is about _how_ you develop and ship: it watches source code for changes, rebuilds images automatically on save, redeploys to the cluster instantly, and streams logs back to your terminal.
+
+In this repo Skaffold drives Helm — it calls `helm upgrade` under the hood using `charts/store`, so you get Helm's templating for free while Skaffold handles the dev loop.
