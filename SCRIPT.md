@@ -30,13 +30,3 @@ Skaffold wraps Helm inside a **continuous dev loop**:
 - **Teardown** — `make dev-delete` (Skaffold) removes the namespace, port forwards, and release in one step. With the Helm CLI you would run `helm uninstall` and `kubectl delete namespace` manually.
 
 In short: the Helm CLI is the engine; Skaffold is the driver that operates it continuously so you stay focused on code changes.
-
-## Skaffold and Kustomize
-
-This project does **not use Kustomize**. All environment differences (NodePort vs ClusterIP, image tags) are expressed purely through Helm values files:
-
-- `values.yaml` — chart defaults
-- `values-store.yaml` — ArgoCD / `store` namespace overrides (NodePort `30080` / `30300`)
-- `values-dev.yaml` — Skaffold / `dev-kavi` namespace overrides (ClusterIP; image repo and tag injected at runtime)
-
-Kustomize is an alternative overlay system that patches raw YAML rather than using chart templates. Skaffold supports it (`deploy.kustomize` in the config), but here Helm's values layering achieves the same goal with less ceremony, so Kustomize is not in the picture.
