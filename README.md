@@ -70,7 +70,7 @@ flowchart TB
 
 ## How Values Are Inherited And Passed Through
 
-Both paths render the same chart. Chart defaults are inherited first, an environment values file overrides them next, and the CLI layer wins last. Skaffold also injects a freshly built image tag so its builds never collide with the ArgoCD deployment. On top of either path you can run the Helm CLI directly (for example `helm upgrade --set ...` or `helm template -f`) to override any value ad hoc.
+Both paths render the same chart. Chart defaults are inherited first, an environment values file overrides them next, and the CLI layer wins last. Skaffold also injects a freshly built image tag so its builds never collide with the ArgoCD deployment. You can use `helm template -f` to inspect rendered output for either path, but running `helm upgrade --set ...` directly against either release will be overwritten — ArgoCD resyncs from git on the next reconcile, and Skaffold redeploys on the next file change.
 
 ```mermaid
 flowchart LR
@@ -86,13 +86,14 @@ flowchart LR
     subgraph clis["CLI Layer (wins last)"]
         argocli["ArgoCD<br/>helm.valueFiles"]
         skcli["Skaffold<br/>setValueTemplates<br/>image.tag = dev-&lt;hash&gt;"]
-        helmcli["Helm CLI<br/>--set / -f (ad hoc override)"]
     end
+
+    helmtemplate["helm template -f<br/>(inspect only — does not deploy)"]
 
     v ==> vs ==> argocli ==> storeOut[["store release"]]
     v ==> vd ==> skcli ==> devOut[["dev-kavi release"]]
-    helmcli -.->|"overrides on top of"| argocli
-    helmcli -.->|"overrides on top of"| skcli
+    helmtemplate -.->|"renders without deploying"| storeOut
+    helmtemplate -.->|"renders without deploying"| devOut
 
     classDef defCls fill:#e0e7ff,stroke:#4338ca,color:#1e1b4b
     classDef envCls fill:#fef3c7,stroke:#b45309,color:#451a03
@@ -103,7 +104,7 @@ flowchart LR
     class v defCls
     class vs,vd envCls
     class argocli,skcli cliCls
-    class helmcli helmCls
+    class helmtemplate helmCls
     class storeOut,devOut outCls
 
     style defaults fill:#f5f3ff,stroke:#a5b4fc,color:#312e81
