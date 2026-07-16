@@ -24,7 +24,7 @@ flowchart TB
     agcli(["ArgoCD CLI<br/>make start"])
     skcli(["Skaffold CLI<br/>make dev"])
     repo[("Git Repo<br/>file:///repo")]
-    chart["Helm Chart<br/>charts/store"]
+    localfs[/"Local Filesystem<br/>charts/store"/]
 
     subgraph kind["kind cluster"]
         direction TB
@@ -46,22 +46,22 @@ flowchart TB
 
     agcli --> argocd
     skcli --> skaffold
-    argocd -->|"reads HEAD"| repo --> chart
+    repo -->|"reads HEAD"| argocd
     argocd --> root --> storeApp
-    skaffold --> chart
+    localfs --> skaffold
     storeApp ==>|"values-store.yaml"| nsstore
     skaffold ==>|"values-dev.yaml"| nsdev
 
     classDef devCls fill:#4f46e5,stroke:#312e81,color:#ffffff
     classDef repoCls fill:#f59e0b,stroke:#92400e,color:#1c1917
-    classDef chartCls fill:#0ea5e9,stroke:#075985,color:#ffffff
+    classDef localfsCls fill:#10b981,stroke:#065f46,color:#ffffff
     classDef ctrlCls fill:#ef4444,stroke:#7f1d1d,color:#ffffff
     classDef argoAppCls fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
     classDef podCls fill:#ecfeff,stroke:#155e75,color:#0f172a
 
     class agcli,skcli devCls
     class repo repoCls
-    class chart chartCls
+    class localfs localfsCls
     class argocd,skaffold ctrlCls
     class root,storeApp argoAppCls
     class sfe,sbe,dfe,dbe podCls
