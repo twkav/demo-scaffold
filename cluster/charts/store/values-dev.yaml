@@ -1,0 +1,9 @@
+# Skaffold (dev-kavi namespace): stay ClusterIP; Skaffold port-forwards to the
+# host (frontend :3001, backend :8090). Image repo/tag are injected by Skaffold.
+backend:
+  service:
+    type: ClusterIP
+
+frontend:
+  service:
+    type: ClusterIP

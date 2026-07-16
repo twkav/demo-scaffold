@@ -1,0 +1,58 @@
+# argo-cd values for a single-node kind cluster
+configs:
+  params:
+    # Disable TLS so plain HTTP works over NodePort
+    server.insecure: true
+  cm:
+    # Local dev: no login — anonymous visitors are allowed in...
+    users.anonymous.enabled: "true"
+  rbac:
+    # ...and granted admin by the default policy.
+    policy.default: role:admin
+
+server:
+  service:
+    type: NodePort
+    nodePortHttp: 32080
+
+# Reduce resource pressure on single-node kind
+controller:
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+repoServer:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
+  # Mount the local monorepo (via kind extraMount) so Applications can use a
+  # file:///repo source instead of a remote git repo.
+  volumes:
+    - name: local-repo
+      hostPath:
+        path: /repo
+        type: Directory
+  volumeMounts:
+    - name: local-repo
+      mountPath: /repo
+      readOnly: true
+
+applicationSet:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 100m
+      memory: 128Mi
+
+notifications:
+  enabled: false

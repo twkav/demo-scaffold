@@ -1,0 +1,57 @@
+apiVersion: skaffold/v4beta11
+kind: Config
+metadata:
+  name: store
+
+build:
+  # Content-hash tags, prefixed "dev-", so Skaffold builds never collide with
+  # the ArgoCD deployment's fixed ":local" tag (side-loaded by `make rebuild-apps`).
+  tagPolicy:
+    customTemplate:
+      template: "dev-{{.DIGEST}}"
+      components:
+        - name: DIGEST
+          inputDigest: {}
+  artifacts:
+    - image: store-backend
+      context: backend
+      docker:
+        dockerfile: Dockerfile
+    - image: store-frontend
+      context: frontend
+      docker:
+        dockerfile: Dockerfile
+  local:
+    # Don't push to a registry; images are loaded straight into the kind node.
+    # Skaffold auto-detects the kind cluster from the kind-* kube-context.
+    push: false
+
+deploy:
+  helm:
+    releases:
+      - name: store
+        chartPath: charts/store
+        namespace: dev-kavi
+        createNamespace: true
+        valuesFiles:
+          - charts/store/values-dev.yaml
+        # Inject the freshly-built image repo/tag into the chart's values.
+        setValueTemplates:
+          backend.image.repository: "{{.IMAGE_REPO_store_backend}}"
+          backend.image.tag: "{{.IMAGE_TAG_store_backend}}"
+          frontend.image.repository: "{{.IMAGE_REPO_store_frontend}}"
+          frontend.image.tag: "{{.IMAGE_TAG_store_frontend}}"
+
+# Local access without NodePorts (those are reserved for the store overlay).
+# Host ports chosen to avoid clashing with store (8080/3000) and ArgoCD (8081).
+portForward:
+  - resourceType: service
+    resourceName: frontend
+    namespace: dev-kavi
+    port: 3000
+    localPort: 3001
+  - resourceType: service
+    resourceName: backend
+    namespace: dev-kavi
+    port: 8080
+    localPort: 8090

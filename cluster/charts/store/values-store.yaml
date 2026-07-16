@@ -1,0 +1,11 @@
+# ArgoCD (store namespace): expose via fixed NodePorts mapped to the host in
+# kind-config.yaml (host 8080 -> 30080 backend, host 3000 -> 30300 frontend).
+backend:
+  service:
+    type: NodePort
+    nodePort: 30080
+
+frontend:
+  service:
+    type: NodePort
+    nodePort: 30300

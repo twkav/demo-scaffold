@@ -1,0 +1,28 @@
+# Store demo app (React frontend + FastAPI backend), installed by ArgoCD.
+# Helm chart synced from the local monorepo mount (file:///repo). Images are
+# side-loaded into the kind node via `kind load docker-image` (imagePullPolicy: Never).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: store
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: file:///repo
+    targetRevision: HEAD
+    path: cluster/charts/store
+    helm:
+      valueFiles:
+        - values-store.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: store
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

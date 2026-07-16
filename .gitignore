@@ -1,0 +1,11 @@
+# Node
+node_modules/
+frontend/dist/
+
+# Python / uv
+.venv/
+__pycache__/
+*.pyc
+
+# Local secrets
+.env

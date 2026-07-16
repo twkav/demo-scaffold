@@ -1,0 +1,25 @@
+# App-of-apps: ArgoCD manages the demo from the local monorepo (file:///repo).
+# Applied once by `make deploy-apps`; it then reconciles every child Application
+# under cluster/argocd-apps/apps/. Source is the local mount, not a remote git repo.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: file:///repo
+    targetRevision: HEAD
+    path: cluster/argocd-apps/apps
+    directory:
+      recurse: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

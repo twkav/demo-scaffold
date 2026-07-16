@@ -1,0 +1,135 @@
+# Kind and Scaffold Demo
+
+A local Kubernetes playground. A single node [kind](https://kind.sigs.k8s.io/) cluster runs a small demo app deployed two ways from one Helm chart: ArgoCD for GitOps into the `store` namespace, and Skaffold for fast local iteration into the `dev-kavi` namespace.
+
+[kind](https://kind.sigs.k8s.io/) stands for Kubernetes IN Docker. It runs a real Kubernetes cluster inside Docker containers on your machine, where each node is a container rather than a separate VM or host. That makes it quick to create and throw away, so it is ideal for local development and CI without any cloud infrastructure.
+
+## Getting Started
+
+```bash
+cd cluster
+make start
+```
+
+`make start` creates the kind cluster (with the repo bind mounted at `/repo`), installs ArgoCD, registers the app of apps, and builds the images. ArgoCD then syncs the Helm chart into the `store` namespace.
+
+Once it settles, the frontend is served at `http://localhost:3000`, the backend at `http://localhost:8080`, and the ArgoCD UI at `http://localhost:8081` (log in as `admin`; print the password with `make argocd-password`).
+
+Useful targets include `make stop`, `make status`, `make rebuild-apps`, `make view` (k9s), and `make events`.
+
+## How It Works
+
+```mermaid
+flowchart TB
+    agcli(["ArgoCD CLI<br/>make start"])
+    skcli(["Skaffold CLI<br/>make dev"])
+    repo[("Git Repo<br/>file:///repo")]
+    chart["Helm Chart<br/>charts/store"]
+
+    subgraph kind["kind cluster"]
+        direction TB
+        subgraph argo["ArgoCD"]
+            argocd{{"ArgoCD Server"}}
+            root["root Application<br/>app of apps"]
+            storeApp["store Application"]
+        end
+        skaffold{{"Skaffold"}}
+        subgraph nsstore["namespace store"]
+            sfe["frontend"]
+            sbe["backend"]
+        end
+        subgraph nsdev["namespace dev-kavi"]
+            dfe["frontend"]
+            dbe["backend"]
+        end
+    end
+
+    agcli --> argocd
+    skcli --> skaffold
+    argocd -->|"reads HEAD"| repo --> chart
+    argocd --> root --> storeApp
+    skaffold --> chart
+    storeApp ==>|"values-store.yaml"| nsstore
+    skaffold ==>|"values-dev.yaml"| nsdev
+
+    classDef devCls fill:#4f46e5,stroke:#312e81,color:#ffffff
+    classDef repoCls fill:#f59e0b,stroke:#92400e,color:#1c1917
+    classDef chartCls fill:#0ea5e9,stroke:#075985,color:#ffffff
+    classDef ctrlCls fill:#ef4444,stroke:#7f1d1d,color:#ffffff
+    classDef argoAppCls fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
+    classDef podCls fill:#ecfeff,stroke:#155e75,color:#0f172a
+
+    class agcli,skcli devCls
+    class repo repoCls
+    class chart chartCls
+    class argocd,skaffold ctrlCls
+    class root,storeApp argoAppCls
+    class sfe,sbe,dfe,dbe podCls
+
+    style kind fill:#f8fafc,stroke:#94a3b8,color:#0f172a
+    style argo fill:#fef2f2,stroke:#ef4444,color:#7f1d1d
+    style nsstore fill:#eff6ff,stroke:#3b82f6,color:#1e3a8a
+    style nsdev fill:#f0fdf4,stroke:#22c55e,color:#14532d
+```
+
+## How Values Are Inherited And Passed Through
+
+Both paths render the same chart. Chart defaults are inherited first, an environment values file overrides them next, and the CLI layer wins last. Skaffold also injects a freshly built image tag so its builds never collide with the ArgoCD deployment. On top of either path you can run the Helm CLI directly (for example `helm upgrade --set ...` or `helm template -f`) to override any value ad hoc.
+
+```mermaid
+flowchart LR
+    subgraph defaults["Chart Defaults"]
+        v["values.yaml<br/>ClusterIP · tag local · Never"]
+    end
+
+    subgraph envs["Environment Values"]
+        vs["values-store.yaml<br/>NodePort 30080 / 30300"]
+        vd["values-dev.yaml<br/>ClusterIP"]
+    end
+
+    subgraph clis["CLI Layer (wins last)"]
+        argocli["ArgoCD<br/>helm.valueFiles"]
+        skcli["Skaffold<br/>setValueTemplates<br/>image.tag = dev-&lt;hash&gt;"]
+        helmcli["Helm CLI<br/>--set / -f (ad hoc override)"]
+    end
+
+    v ==> vs ==> argocli ==> storeOut[["store release"]]
+    v ==> vd ==> skcli ==> devOut[["dev-kavi release"]]
+    helmcli -.->|"overrides on top of"| argocli
+    helmcli -.->|"overrides on top of"| skcli
+
+    classDef defCls fill:#e0e7ff,stroke:#4338ca,color:#1e1b4b
+    classDef envCls fill:#fef3c7,stroke:#b45309,color:#451a03
+    classDef cliCls fill:#dcfce7,stroke:#15803d,color:#052e16
+    classDef helmCls fill:#ccfbf1,stroke:#0f766e,color:#134e4a
+    classDef outCls fill:#0ea5e9,stroke:#075985,color:#ffffff
+
+    class v defCls
+    class vs,vd envCls
+    class argocli,skcli cliCls
+    class helmcli helmCls
+    class storeOut,devOut outCls
+
+    style defaults fill:#f5f3ff,stroke:#a5b4fc,color:#312e81
+    style envs fill:#fffbeb,stroke:#fcd34d,color:#78350f
+    style clis fill:#f0fdf4,stroke:#86efac,color:#14532d
+```
+
+## Local Development With Skaffold
+
+```bash
+cd cluster
+make dev
+```
+
+`make dev` builds both images, loads them into the kind node, and deploys the chart into the `dev-kavi` namespace using `values-dev.yaml`. Skaffold watches for changes and port forwards the frontend to `http://localhost:3001` and the backend to `http://localhost:8090`, so it runs beside the ArgoCD managed `store` app without clashing. Tear it down with `make dev-delete`.
+
+## Port Assignments
+
+| Namespace | Service | Container Port | Host URL | Exposure |
+|-----------|---------|----------------|----------|----------|
+| store | frontend | 3000 | http://localhost:3000 | NodePort 30300 |
+| store | backend | 8080 | http://localhost:8080 | NodePort 30080 |
+| argocd | argocd-server | 8080 | http://localhost:8081 | NodePort 32080 |
+| dev-kavi | frontend | 3000 | http://localhost:3001 | Skaffold port forward |
+| dev-kavi | backend | 8080 | http://localhost:8090 | Skaffold port forward |

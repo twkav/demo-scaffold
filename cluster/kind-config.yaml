@@ -1,0 +1,22 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    extraMounts:
+      # Bind-mount the monorepo (with .git) so argocd-repo-server can clone file:///repo.
+      # Relative to the cwd (cluster/), so `..` is the repo root — no hardcoded/user path.
+      - hostPath: ..
+        containerPath: /repo
+    extraPortMappings:
+      # backend  -> localhost:8080 (NodePort 30080 on the store/backend Service)
+      - containerPort: 30080
+        hostPort: 8080
+        protocol: TCP
+      # frontend -> localhost:3000 (NodePort 30300 on the store/frontend Service)
+      - containerPort: 30300
+        hostPort: 3000
+        protocol: TCP
+      # argocd UI -> localhost:8081 (NodePort 32080 from argocd-values.yaml)
+      - containerPort: 32080
+        hostPort: 8081
+        protocol: TCP

@@ -1,0 +1,38 @@
+# Defaults. Environment overrides live in values-store.yaml (ArgoCD) and
+# values-dev.yaml (Skaffold). Images are side-loaded into the kind node, so
+# pullPolicy is Never everywhere.
+backend:
+  # Title text returned by the backend and rendered by the frontend.
+  title: "Store Frontend"
+  image:
+    repository: store-backend
+    tag: local
+    pullPolicy: Never
+  service:
+    type: ClusterIP
+    port: 8080
+    nodePort: null
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+frontend:
+  image:
+    repository: store-frontend
+    tag: local
+    pullPolicy: Never
+  service:
+    type: ClusterIP
+    port: 3000
+    nodePort: null
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 128Mi
